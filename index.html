@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>智创·效率工坊 | 强专注禅模式 · 智能创意与优化</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: radial-gradient(circle at 10% 20%, #0b1120, #0a0f1c);
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            padding: 24px 20px;
+            transition: background 0.3s;
+        }
+        body.zen-mode { background: #000; padding: 0; overflow: hidden; }
+        .app-container {
+            max-width: 1300px;
+            margin: 0 auto;
+            background: rgba(18, 25, 45, 0.55);
+            backdrop-filter: blur(16px);
+            border-radius: 48px;
+            border: 1px solid rgba(72, 187, 255, 0.2);
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+        body.zen-mode .app-container { display: none; }
+        /* 禅模式浮层 */
+        .zen-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #03050a;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.4s ease;
+            backdrop-filter: blur(8px);
+        }
+        .zen-overlay.active { opacity: 1; visibility: visible; }
+        .zen-content {
+            text-align: center;
+            max-width: 90%;
+            padding: 30px;
+        }
+        .zen-task-name {
+            font-size: clamp(28px, 8vw, 70px);
+            font-weight: 500;
+            color: #f0f3fa;
+            text-shadow: 0 0 20px rgba(100,150,255,0.3);
+            margin-bottom: 60px;
+            word-break: break-word;
+            background: rgba(255,255,240,0.05);
+            padding: 24px 40px;
+            border-radius: 90px;
+            display: inline-block;
+            backdrop-filter: blur(12px);
+        }
+        .zen-timer {
+            font-size: clamp(80px, 18vw, 200px);
+            font-weight: 800;
+            font-family: monospace;
+            color: #aaf0ff;
+            letter-spacing: 8px;
+            margin: 40px 0;
+            text-shadow: 0 0 30px #00a6ff;
+        }
+        .zen-buttons {
+            display: flex;
+            gap: 30px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 50px;
+        }
+        .zen-btn {
+            background: rgba(30,40,60,0.8);
+            border: 1px solid #6080ff;
+            padding: 14px 32px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #eef5ff;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .zen-btn:hover:not(:disabled) { background: #2c3f7f; transform: scale(1.02); }
+        .zen-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            filter: grayscale(0.2);
+        }
+        .exit-zen-btn {
+            background: rgba(80,60,80,0.8);
+            border-color: #ff8866;
+        }
+        .exit-zen-btn.enabled { background: #a3442c; border-color: #ffaa88; }
+        .exit-zen-btn.enabled:hover { background: #c24d2a; }
+        .force-exit-btn {
+            background: rgba(40,40,60,0.6);
+            border-color: #aa6666;
+            font-size: 0.9rem;
+            padding: 10px 20px;
+        }
+        .zen-empty-tip {
+            color: #aac8ff;
+            font-size: 1.2rem;
+            margin-top: 30px;
+        }
+        /* 原有样式精简保留 */
+        .navbar { display: flex; gap: 8px; padding: 20px 28px 0 28px; background: rgba(10,18,28,0.6); border-bottom: 1px solid rgba(255,255,255,0.05); flex-wrap: wrap; align-items: center; justify-content: space-between; }
+        .nav-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .nav-btn { background: transparent; border: none; padding: 12px 28px; font-size: 1rem; font-weight: 600; color: #9aa8bf; border-radius: 40px; cursor: pointer; }
+        .nav-btn.active { background: rgba(64,128,255,0.25); color: #aad0ff; box-shadow: 0 0 8px rgba(64,128,255,0.3); border: 1px solid rgba(64,128,255,0.5); }
+        .zen-launch-btn { background: rgba(160,120,200,0.2); border: 1px solid #aa88ff; color: #ddccff; }
+        .page { display: none; padding: 32px 28px; animation: fadeIn 0.25s ease; }
+        .page.active-page { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: translateY(0);} }
+        .card { background: rgba(12,20,32,0.7); backdrop-filter: blur(4px); border-radius: 32px; border: 1px solid rgba(255,255,255,0.08); padding: 24px; margin-bottom: 28px; }
+        .card-title { font-size: 1.5rem; font-weight: 600; color: #eef5ff; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; border-left: 4px solid #3b82f6; padding-left: 16px; }
+        .task-item { background: #111a28; border-radius: 20px; padding: 14px 18px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .task-info { display: flex; align-items: center; gap: 14px; flex: 1; }
+        .task-check { width: 22px; height: 22px; accent-color: #3b82f6; cursor: pointer; }
+        .task-text { color: #e2e8f0; }
+        .task-text.completed { text-decoration: line-through; color: #6c7a91; }
+        .delete-task { background: none; border: none; color: #9ca3af; font-size: 1.2rem; cursor: pointer; }
+        .add-task-form { display: flex; gap: 12px; margin-top: 16px; }
+        .add-task-form input { flex:1; background:#0f172a; border:1px solid #334155; border-radius:40px; padding:12px 18px; color:white; }
+        .add-task-form button { background:#2c3e66; border:none; padding:0 24px; border-radius:40px; color:white; font-weight:600; cursor:pointer; }
+        .timer-circle { background:#0b1422; border-radius:50%; width:220px; height:220px; margin:0 auto 20px; display:flex; align-items:center; justify-content:center; box-shadow:0 0 20px rgba(59,130,246,0.2); }
+        .timer-minutes { font-size:3.8rem; font-weight:800; font-family:monospace; color:#bbd9ff; }
+        .timer-buttons, .stats-row { display: flex; gap: 16px; justify-content: center; margin: 18px 0; }
+        .timer-btn { background:#1f2a46; border:none; padding:10px 22px; border-radius:40px; color:#cbd5e6; font-weight:600; cursor:pointer; }
+        .chart-container { flex:1; min-width:220px; background:#0f172f60; border-radius:28px; padding:16px; }
+        canvas { max-height: 220px; width: 100%; }
+        .badge { background:#1e2a44; padding:4px 12px; border-radius:40px; font-size:0.7rem; color:#9bb9ff; }
+        footer { text-align:center; padding:18px; font-size:0.7rem; color:#5f6f92; border-top:1px solid #1f2a40; }
+        @media (max-width:680px) { .page { padding:20px; } .nav-btn { padding:8px 16px; font-size:0.85rem; } }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="navbar">
+        <div class="nav-group">
+            <button class="nav-btn active" data-page="tasks">📋 任务看板</button>
+            <button class="nav-btn" data-page="pomodoro">🍅 番茄专注</button>
+            <button class="nav-btn" data-page="insight">📊 数据洞察</button>
+        </div>
+        <button class="nav-btn zen-launch-btn" id="zenModeBtn">🧘 极简禅模式</button>
+    </div>
+    <!-- 任务看板页面 -->
+    <div id="tasksPage" class="page active-page">
+        <div class="card"><div class="card-title">✅ 今日任务清单 <span class="badge" id="taskCountBadge">0</span></div>
+        <div id="taskListContainer"></div>
+        <div class="add-task-form"><input type="text" id="newTaskInput" placeholder="写一个新任务"><button id="addTaskBtn">➕ 添加</button></div></div>
+        <div class="grid-2col" style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+            <div class="card"><div class="card-title">🎯 今日建议</div><p style="color:#b9c7dd;">完成优先级最高的任务，禅模式会强制你完成一个番茄才能退出，提升专注力。</p></div>
+            <div class="card"><div class="card-title">🏆 完成进度</div><div style="background:#1e293b; border-radius:20px; height:12px;"><div id="taskProgressBar" style="width:0%; background:#3b82f6; height:12px;"></div></div><p id="progressText" style="margin-top:12px;">0%</p></div>
+        </div>
+    </div>
+    <!-- 番茄钟页面 -->
+    <div id="pomodoroPage" class="page">
+        <div class="card"><div class="card-title">🍅 专注时钟</div>
+        <div class="timer-circle"><div class="timer-minutes" id="timerDisplay">25:00</div></div>
+        <div class="timer-buttons"><button class="timer-btn" id="startTimerBtn">▶ 开始</button><button class="timer-btn" id="pauseTimerBtn">⏸ 暂停</button><button class="timer-btn" id="resetTimerBtn">🔄 重置</button></div>
+        <div class="session-count">🍅 今日已完成番茄: <strong id="tomatoCount">0</strong></div></div>
+    </div>
+    <!-- 数据洞察页面 -->
+    <div id="insightPage" class="page">
+        <div class="card"><div class="card-title">📈 效率分析</div><div class="stats-row"><div class="chart-container"><canvas id="taskChart"></canvas><p>近7天任务完成趋势</p></div><div class="chart-container"><canvas id="tomatoChart"></canvas><p>每日番茄记录</p></div></div></div>
+    </div>
+    <footer>© 智能创意与优化 · 禅模式强制完整番茄后方可退出 · 锻炼意志力</footer>
+</div>
+
+<!-- 禅模式浮层（不可随意退出版） -->
+<div id="zenOverlay" class="zen-overlay">
+    <div class="zen-content">
+        <div class="zen-task-name" id="zenTaskName">加载中...</div>
+        <div class="zen-timer" id="zenTimerDisplay">25:00</div>
+        <div class="zen-buttons">
+            <button class="zen-btn" id="zenStartBtn">⏵ 开始专注</button>
+            <button class="zen-btn" id="zenPauseBtn">⏸ 暂停</button>
+            <button class="zen-btn" id="zenResetBtn">⟳ 重置</button>
+            <button class="zen-btn exit-zen-btn" id="exitZenBtn" disabled>🚪 退出禅模式</button>
+            <button class="zen-btn force-exit-btn" id="forceExitZenBtn">⚠️ 放弃本次专注</button>
+        </div>
+        <div class="zen-empty-tip" id="zenTip">完成一个完整的番茄（25分钟）才能解锁退出按钮。</div>
+    </div>
+</div>
+
+<script>
+    // ---------- 数据模型 ----------
+    let tasks = [];
+    let pomodoroHistory = [];
+    let currentTimer = null, timerSeconds = 25*60, timerRunning = false;
+    let todayTomatoCount = 0;
+    
+    // 禅模式专用
+    let zenSeconds = 25*60;
+    let zenRunning = false;
+    let zenInterval = null;
+    let zenCompleted = false;       // 是否已完成本次番茄（归零过）
+    let lockedTaskId = null;        // 进入禅模式时锁定的任务id
+
+    function loadData() {
+        tasks = JSON.parse(localStorage.getItem('efficiency_tasks') || '[]');
+        pomodoroHistory = JSON.parse(localStorage.getItem('pomodoro_history') || '[]');
+        const todayStr = new Date().toISOString().slice(0,10);
+        const todayRec = pomodoroHistory.find(r => r.date === todayStr);
+        todayTomatoCount = todayRec ? todayRec.count : 0;
+        updateTomatoDisplay();
+        renderTasks();
+        updateTaskStats();
+        updateCharts();
+    }
+    function saveTasks() { localStorage.setItem('efficiency_tasks', JSON.stringify(tasks)); }
+    function savePomodoro() { localStorage.setItem('pomodoro_history', JSON.stringify(pomodoroHistory)); }
+    
+    function getFirstIncompleteTask() { return tasks.find(t => !t.completed); }
+    
+    // 锁定当前任务（进入禅模式时）
+    function lockCurrentTask() {
+        const task = getFirstIncompleteTask();
+        lockedTaskId = task ? task.id : null;
+        return task;
+    }
+    function getLockedTask() {
+        if (lockedTaskId === null) return null;
+        return tasks.find(t => t.id === lockedTaskId);
+    }
+    
+    // 添加任务等操作（保持不变）
+    function addTask(text) {
+        if(!text.trim()) return;
+        tasks.unshift({ id: Date.now(), text: text.trim(), completed: false });
+        saveTasks(); renderTasks(); updateTaskStats(); updateCharts();
+        if(!document.getElementById('zenOverlay').classList.contains('active')) syncZenTaskDisplay();
+    }
+    function toggleTaskCompletion(id) {
+        const task = tasks.find(t => t.id == id);
+        if(task) { task.completed = !task.completed; saveTasks(); renderTasks(); updateTaskStats(); updateCharts(); }
+        if(!document.getElementById('zenOverlay').classList.contains('active')) syncZenTaskDisplay();
+    }
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id != id);
+        saveTasks(); renderTasks(); updateTaskStats(); updateCharts();
+        if(!document.getElementById('zenOverlay').classList.contains('active')) syncZenTaskDisplay();
+    }
+    function renderTasks() {
+        const container = document.getElementById('taskListContainer');
+        if(!container) return;
+        if(tasks.length===0) { container.innerHTML='<div style="padding:30px;text-align:center;">✨ 暂无任务</div>'; return; }
+        let html='';
+        tasks.forEach(task=>{
+            html+=`<div class="task-item"><div class="task-info"><input type="checkbox" class="task-check" data-id="${task.id}" ${task.completed?'checked':''}><span class="task-text ${task.completed?'completed':''}">${escapeHtml(task.text)}</span></div><button class="delete-task" data-id="${task.id}">🗑️</button></div>`;
+        });
+        container.innerHTML=html;
+        document.querySelectorAll('.task-check').forEach(cb=>cb.addEventListener('change',(e)=>toggleTaskCompletion(parseInt(e.target.dataset.id))));
+        document.querySelectorAll('.delete-task').forEach(btn=>btn.addEventListener('click',(e)=>deleteTask(parseInt(btn.dataset.id))));
+    }
+    function updateTaskStats() {
+        const total=tasks.length, completed=tasks.filter(t=>t.completed).length, percent=total===0?0:(completed/total*100);
+        const progressBar=document.getElementById('taskProgressBar'); if(progressBar) progressBar.style.width=percent+'%';
+        document.getElementById('progressText').innerHTML=`${completed}/${total} 完成任务 (${Math.round(percent)}%)`;
+        document.getElementById('taskCountBadge').innerText=total;
+    }
+    function updateTomatoDisplay() { document.getElementById('tomatoCount').innerText=todayTomatoCount; }
+    
+    // 主番茄钟逻辑（略简化）
+    function updateTimerDisplay() { let m=Math.floor(timerSeconds/60), s=timerSeconds%60; document.getElementById('timerDisplay').innerText=`${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+    function finishTomato() {
+        const todayStr=new Date().toISOString().slice(0,10);
+        let rec=pomodoroHistory.find(r=>r.date===todayStr);
+        if(rec) rec.count+=1; else pomodoroHistory.push({date:todayStr,count:1});
+        savePomodoro(); todayTomatoCount=pomodoroHistory.find(r=>r.date===todayStr)?.count||1;
+        updateTomatoDisplay(); updateCharts();
+        alert("🍅 完成一个番茄！");
+        if(currentTimer) clearInterval(currentTimer); timerSeconds=25*60; timerRunning=false; updateTimerDisplay(); currentTimer=null;
+    }
+    function startTimer() { if(timerRunning) return; timerRunning=true; currentTimer=setInterval(()=>{ if(timerSeconds<=1){ clearInterval(currentTimer); timerRunning=false; finishTomato(); timerSeconds=25*60; updateTimerDisplay(); } else { timerSeconds--; updateTimerDisplay(); } },1000); }
+    function pauseTimer() { if(currentTimer){ clearInterval(currentTimer); currentTimer=null; } timerRunning=false; }
+    function resetTimer() { pauseTimer(); timerSeconds=25*60; updateTimerDisplay(); }
+    
+    // 禅模式核心：强制完成才可退出
+    function updateZenDisplay() { let m=Math.floor(zenSeconds/60), s=zenSeconds%60; document.getElementById('zenTimerDisplay').innerText=`${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+    function finishZenTomato() {
+        if(zenCompleted) return; // 防止重复触发
+        zenCompleted = true;
+        // 记录番茄
+        const todayStr=new Date().toISOString().slice(0,10);
+        let rec=pomodoroHistory.find(r=>r.date===todayStr);
+        if(rec) rec.count+=1; else pomodoroHistory.push({date:todayStr,count:1});
+        savePomodoro(); todayTomatoCount=pomodoroHistory.find(r=>r.date===todayStr)?.count||1;
+        updateTomatoDisplay(); updateCharts();
+        // 停止计时器
+        if(zenInterval) clearInterval(zenInterval);
+        zenRunning = false;
+        zenInterval = null;
+        // 启用退出按钮
+        const exitBtn = document.getElementById('exitZenBtn');
+        exitBtn.disabled = false;
+        exitBtn.classList.add('enabled');
+        document.getElementById('zenTip').innerHTML = '✅ 专注完成！现在可以退出禅模式了。';
+        alert("🎉 恭喜完成一个完整的番茄时间！意志力+1。现在你可以退出禅模式了。");
+    }
+    function startZenTimer() {
+        if(zenRunning) return;
+        // 检查是否有锁定的任务（未完成）
+        const lockedTask = getLockedTask();
+        if(!lockedTask) {
+            alert("禅模式要求至少有一个未完成的任务。请先在任务看板中添加任务。");
+            return;
+        }
+        zenRunning = true;
+        if(zenInterval) clearInterval(zenInterval);
+        zenInterval = setInterval(() => {
+            if(zenSeconds <= 1) {
+                clearInterval(zenInterval);
+                zenInterval = null;
+                zenRunning = false;
+                finishZenTomato();
+                zenSeconds = 25*60;
+                updateZenDisplay();
+            } else {
+                zenSeconds--;
+                updateZenDisplay();
+            }
+        }, 1000);
+    }
+    function pauseZenTimer() { if(zenInterval) { clearInterval(zenInterval); zenInterval=null; } zenRunning=false; }
+    function resetZenTimer() { 
+        if(zenCompleted) return; // 已完成不允许重置
+        pauseZenTimer(); 
+        zenSeconds = 25*60; 
+        updateZenDisplay(); 
+    }
+    function openZenMode() {
+        // 锁定当前未完成任务
+        const task = lockCurrentTask();
+        if(!task) {
+            alert("请先在任务看板中添加至少一个未完成的任务，才能开启禅模式。");
+            return;
+        }
+        // 重置禅模式状态
+        if(zenInterval) clearInterval(zenInterval);
+        zenRunning = false;
+        zenSeconds = 25*60;
+        zenCompleted = false;
+        updateZenDisplay();
+        // 显示任务名称
+        document.getElementById('zenTaskName').innerHTML = escapeHtml(task.text);
+        document.getElementById('zenTip').innerHTML = '🔒 必须完成完整25分钟专注才能解锁退出按钮。中途放弃不计入番茄。';
+        // 禁用退出按钮
+        const exitBtn = document.getElementById('exitZenBtn');
+        exitBtn.disabled = true;
+        exitBtn.classList.remove('enabled');
+        document.body.classList.add('zen-mode');
+        document.getElementById('zenOverlay').classList.add('active');
+    }
+    // 强制放弃（通过“放弃本次专注”按钮）
+    function forceExitZen() {
+        if(confirm("⚠️ 放弃本次专注将不会记录番茄，且无法获得退出许可。确定要放弃吗？这将削弱你的意志力。")) {
+            // 停止所有计时
+            if(zenInterval) clearInterval(zenInterval);
+            zenRunning = false;
+            zenInterval = null;
+            // 直接关闭禅模式，不记录番茄
+            document.body.classList.remove('zen-mode');
+            document.getElementById('zenOverlay').classList.remove('active');
+            // 重置锁
+            lockedTaskId = null;
+        }
+    }
+    function closeZenMode() {
+        // 正常退出（只能通过已完成的退出按钮调用）
+        if(!zenCompleted) {
+            alert("专注尚未完成，无法退出。请坚持完成当前番茄，或使用「放弃本次专注」按钮（不推荐）。");
+            return;
+        }
+        document.body.classList.remove('zen-mode');
+        document.getElementById('zenOverlay').classList.remove('active');
+        lockedTaskId = null;
+        zenCompleted = false;
+        // 重置计时显示
+        resetZenTimer();
+    }
+    
+    // 图表
+    let taskChart, tomatoChart;
+    function updateCharts() {
+        const dates=[]; for(let i=6;i>=0;i--){ let d=new Date(); d.setDate(d.getDate()-i); dates.push(d.toISOString().slice(0,10)); }
+        let daily=JSON.parse(localStorage.getItem('daily_task_completion')||'{}');
+        const todayStr=new Date().toISOString().slice(0,10);
+        daily[todayStr]=tasks.filter(t=>t.completed).length;
+        localStorage.setItem('daily_task_completion',JSON.stringify(daily));
+        const taskData=dates.map(d=>daily[d]||0);
+        const tomatoData=dates.map(d=>{let r=pomodoroHistory.find(x=>x.date===d); return r?r.count:0;});
+        if(taskChart) taskChart.destroy();
+        if(tomatoChart) tomatoChart.destroy();
+        const ctx1=document.getElementById('taskChart')?.getContext('2d');
+        const ctx2=document.getElementById('tomatoChart')?.getContext('2d');
+        if(ctx1&&ctx2){
+            taskChart=new Chart(ctx1,{type:'line',data:{labels:dates,datasets:[{label:'完成任务数',data:taskData,borderColor:'#3b82f6'}]},options:{responsive:true}});
+            tomatoChart=new Chart(ctx2,{type:'bar',data:{labels:dates,datasets:[{label:'🍅番茄数',data:tomatoData,backgroundColor:'#fbbf24'}]},options:{responsive:true}});
+        }
+    }
+    function syncZenTaskDisplay() { if(!document.getElementById('zenOverlay').classList.contains('active')){ const task=getFirstIncompleteTask(); if(task) document.getElementById('zenTaskName').innerText=task.text; } }
+    function escapeHtml(str){ return str.replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+    function switchPage(pageId){ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active-page')); document.getElementById(`${pageId}Page`).classList.add('active-page'); document.querySelectorAll('.nav-btn[data-page]').forEach(btn=>{ if(btn.dataset.page===pageId) btn.classList.add('active'); else btn.classList.remove('active'); }); if(pageId==='insight') updateCharts(); }
+    
+    // 事件绑定
+    document.getElementById('addTaskBtn').addEventListener('click',()=>{ addTask(document.getElementById('newTaskInput').value); document.getElementById('newTaskInput').value=''; });
+    document.getElementById('newTaskInput').addEventListener('keypress',e=>{if(e.key==='Enter') document.getElementById('addTaskBtn').click();});
+    document.getElementById('startTimerBtn').addEventListener('click',startTimer);
+    document.getElementById('pauseTimerBtn').addEventListener('click',pauseTimer);
+    document.getElementById('resetTimerBtn').addEventListener('click',resetTimer);
+    document.querySelectorAll('.nav-btn[data-page]').forEach(btn=>btn.addEventListener('click',()=>switchPage(btn.dataset.page)));
+    document.getElementById('zenModeBtn').addEventListener('click',openZenMode);
+    document.getElementById('zenStartBtn').addEventListener('click',startZenTimer);
+    document.getElementById('zenPauseBtn').addEventListener('click',pauseZenTimer);
+    document.getElementById('zenResetBtn').addEventListener('click',resetZenTimer);
+    document.getElementById('exitZenBtn').addEventListener('click',closeZenMode);
+    document.getElementById('forceExitZenBtn').addEventListener('click',forceExitZen);
+    
+    loadData();
+    updateTimerDisplay();
+    resetZenTimer();
+</script>
+</body>
+</html>
